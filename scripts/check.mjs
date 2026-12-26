@@ -25,6 +25,24 @@ else for (const [, u] of list[1].matchAll(/'([^']+)'/g)) {
   if (u !== './' && !existsSync(u)) fail(`sw.js precaches missing file: ${u}`);
 }
 
+// 2b. Activating drops our own old caches and leaves sibling apps' alone. Every app on
+// this GitHub Pages origin shares one cache list, so deleting the rest wipes theirs.
+try {
+  const current = (sw.match(/const CACHE = '([^']+)'/) || [])[1];
+  const names = new Set([current, 'little-artist-v0', 'groundline-abc123', 'vrooom-abc123']);
+  const handlers = {};
+  let done;
+  vm.runInNewContext(sw, {
+    self: { addEventListener: (t, fn) => { handlers[t] = fn; }, clients: { claim: async () => {} } },
+    caches: { keys: async () => [...names], delete: async (k) => names.delete(k) },
+  });
+  handlers.activate({ waitUntil: (p) => { done = p; } });
+  await done;
+  const left = [...names].sort().join(', ');
+  const want = [current, 'groundline-abc123', 'vrooom-abc123'].sort().join(', ');
+  if (left !== want) fail(`sw.js activate left [${left}], expected [${want}]`);
+} catch (e) { fail(`sw.js activate: ${e.message}`); }
+
 // 3. Manifest is valid JSON and its icons exist with the declared size.
 let manifest;
 try { manifest = JSON.parse(read('manifest.webmanifest')); } catch (e) { fail(`manifest.webmanifest: ${e.message}`); }
