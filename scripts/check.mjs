@@ -12,7 +12,9 @@ const read = (f) => readFileSync(f, 'utf8');
 const html = read('index.html');
 if (/<script(?![^>]*\ssrc=)[^>]*>/.test(html)) fail('index.html: inline <script> found (CSP script-src has no unsafe-inline)');
 if (/\son[a-z]+\s*=/i.test(html)) fail('index.html: inline event handler attribute found');
-if (/script-src[^;]*unsafe-inline/.test(html)) fail('index.html: CSP allows unsafe-inline scripts');
+if (/(script|style)-src[^;]*unsafe-inline/.test(html)) fail('index.html: CSP allows unsafe-inline');
+if (/<style[\s>]/i.test(html)) fail('index.html: inline <style> block found');
+if (/\sstyle\s*=/i.test(html)) fail('index.html: inline style attribute found');
 const srcs = [...html.matchAll(/<script[^>]*\ssrc="\.\/([^"]+)"/g)].map((m) => m[1]);
 if (!srcs.length) fail('index.html: no script files found');
 for (const f of srcs) {
@@ -64,7 +66,7 @@ if (base && !/^0+$/.test(base)) {
   const git = (...a) => execFileSync('git', a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
   try {
     const changed = git('diff', '--name-only', base, 'HEAD').split('\n').filter(Boolean);
-    const appFiles = changed.filter((f) => /^(index\.html|app\.js|pixel\.js|manifest\.webmanifest|icon-.*\.png)$/.test(f));
+    const appFiles = changed.filter((f) => /^(index\.html|style\.css|app\.js|pixel\.js|manifest\.webmanifest|icon-.*\.png)$/.test(f));
     const cacheOf = (t) => (t.match(/const CACHE = '([^']+)'/) || [])[1];
     if (appFiles.length && cacheOf(git('show', `${base}:sw.js`)) === cacheOf(sw)) {
       fail(`${appFiles.join(', ')} changed but CACHE in sw.js was not bumped`);

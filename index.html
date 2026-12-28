@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'" />
 <meta name="theme-color" content="#0B0F2A" />
 <meta name="robots" content="noindex, nofollow" />
 <meta name="mobile-web-app-capable" content="yes" />
@@ -14,91 +14,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
 <link rel="apple-touch-icon" href="./icon-192.png" />
 <title>Little Artist</title>
-<style>
-  * { margin: 0; padding: 0; box-sizing: border-box; }
-  /* Shakedown brand guide: flat colour, square corners, 2px strokes, near-black outlines, pixel font, no motion on press */
-  :root {
-    --void: #05070F; --navy: #0B0F2A; --band: #1B2352; --white: #DFE8FF; --tag: #8FA6CC; --dim: #5F7099;
-    --cyan: #4AD4FF; --warn: #FF4D6A; --ok: #5CFF9D; --gold: #FFD23D;
-    --fill: rgba(74,212,255,.12); --fill-on: rgba(74,212,255,.28); --stroke: rgba(74,212,255,.55);
-  }
-  html, body {
-    width: 100%; height: 100%; background: var(--navy); overflow: hidden;
-    touch-action: none; overscroll-behavior: none;
-    -webkit-user-select: none; user-select: none;
-    -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
-    font-family: Consolas, Menlo, monospace;
-  }
-  /* dead strip at the bottom so touches don't start in Android's gesture-nav swipe zone */
-  :root { --gesture-gutter: 36px; --u: min(12vh, 10vw); --g: calc(var(--u) * .12); --cs: calc((100vh - var(--u) * 2.2) / 7); }
-  #app {
-    position: fixed; inset: 0; display: grid;
-    grid-template-columns: calc(var(--u) * 1.35) 1fr calc(var(--u) * 1.35);
-    grid-template-rows: calc(var(--u) * .85) 1fr;
-    gap: var(--g);
-    padding: max(var(--g), env(safe-area-inset-top)) max(var(--g), env(safe-area-inset-right)) max(var(--gesture-gutter), env(safe-area-inset-bottom)) max(var(--g), env(safe-area-inset-left));
-  }
-  #top { grid-column: 1 / 4; display: flex; align-items: center; gap: var(--g); }
-  #top .sp { flex: 1; }
-  .panel { background: var(--band); box-shadow: 0 0 0 2px var(--void); display: flex; flex-direction: column; align-items: center; justify-content: space-evenly; padding: calc(var(--u) * .1); gap: calc(var(--u) * .1); min-height: 0; }
-  button { font: inherit; border: none; cursor: pointer; touch-action: manipulation; }
-  .btn { background: var(--fill); color: var(--white); display: flex; align-items: center; justify-content: center; border: 2px solid var(--stroke); }
-  .btn:active { background: var(--fill-on); }
-  .pi { flex: none; display: block; image-rendering: pixelated; }
-  /* labels are drawn in the pixel font; the real text stays in the DOM for screen readers */
-  .btn span, #parentCard button {
-    color: transparent; text-indent: -9999px; overflow: hidden; white-space: nowrap; image-rendering: pixelated;
-    background: var(--pt, none) center / var(--ptw, 0) var(--pth, 0) no-repeat;
-  }
-  .btn span { display: block; font-size: calc(var(--u) * .16); width: var(--ptw, auto); height: var(--pth, auto); }
-  .tool { flex-direction: column; gap: 2px; }
-  .big { gap: calc(var(--u) * .1); width: calc(var(--u) * 1.6); height: calc(var(--u) * .85); }
-  .tool { width: calc(var(--u) * 1.15); height: calc(var(--u) * .95); }
-  .size { width: calc(var(--u) * 1.15); height: calc(var(--u) * .62); }
-  .btn.sel { border-color: var(--cyan); background: var(--fill-on); box-shadow: inset 0 0 0 2px var(--cyan); }
-  .size i { display: block; background: var(--white); }
-  .color { width: min(var(--cs), calc(var(--u) * 1.1)); height: min(var(--cs), calc(var(--u) * 1.1)); border: 2px solid var(--dim); flex: none; }
-  .color.sel { box-shadow: 0 0 0 2px var(--band), 0 0 0 4px var(--cyan); }
-  #cv { grid-column: 2; grid-row: 2; width: 100%; height: 100%; background: #fff; box-shadow: 0 0 0 2px var(--void); display: block; touch-action: none; min-height: 0; min-width: 0; }
-  #parent { position: relative; width: calc(var(--u) * .6); height: calc(var(--u) * .6); background: var(--band); box-shadow: 0 0 0 2px var(--void); color: var(--dim); display: flex; align-items: center; justify-content: center; }
-  #parent::after { content: ""; position: absolute; inset: 0; border: 5px solid var(--cyan); transform: scale(0); opacity: 0; transition: none; }
-  #parent.hold::after { opacity: 1; transform: scale(1); transition: transform 1.2s linear; }
-  .overlay { position: fixed; inset: 0; background: rgba(5,7,15,.75); display: none; align-items: center; justify-content: center; z-index: 5; }
-  .overlay.show { display: flex; }
-  .card { background: var(--navy); border: 2px solid var(--stroke); box-shadow: 0 0 0 2px var(--void); padding: calc(var(--u) * .4); display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * .3); }
-  .card .row { display: flex; gap: calc(var(--u) * .4); }
-  .yn { width: calc(var(--u) * 1.5); height: calc(var(--u) * 1.5); border: 2px solid; display: flex; align-items: center; justify-content: center; }
-  #no { background: rgba(255,77,106,.12); border-color: rgba(255,77,106,.55); }
-  #yes { background: rgba(92,255,157,.12); border-color: rgba(92,255,157,.55); }
-  #no:active { background: rgba(255,77,106,.28); }
-  #yes:active { background: rgba(92,255,157,.28); }
-  #parentCard { align-items: stretch; min-width: 380px; }
-  #parentCard button { font-size: 21px; height: max(46px, calc(var(--u) * .5)); background-color: var(--fill); border: 2px solid var(--stroke); }
-  #parentCard button:active { background-color: var(--fill-on); }
-  #parentCard .hint { font: 14px/1.4 system-ui, sans-serif; color: var(--tag); }
-  #install { display: none; }
-  #installTop { display: none; width: auto; padding: 0 calc(var(--u) * .3); background: var(--fill-on); border-color: var(--cyan); }
-  #installTop span { font-size: calc(var(--u) * .24); }
-  #installTop.show { display: flex; }
-  #trace { display: none; grid-column: 2; grid-row: 2; flex-direction: column; gap: var(--g); min-height: 0; min-width: 0; }
-  .tracing #cv { display: none; }
-  .tracing #trace { display: flex; }
-  .tracing #eraser { visibility: hidden; }
-  #tmain { flex: 1; display: flex; gap: var(--g); min-height: 0; }
-  #tmodel, #twrap { position: relative; flex: 1; min-width: 0; min-height: 0; overflow: hidden; box-shadow: 0 0 0 2px var(--void); }
-  #tmodel { background: var(--band); }
-  #twrap { background: #fff; }
-  #trace.one #tmodel { display: none; }
-  #tmodel canvas, #twrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-  #ti { touch-action: none; }
-  #tcheer { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; font-size: calc(var(--u) * 1.3); color: var(--gold); pointer-events: none; }
-  #tcheer.show { display: flex; animation: pop .5s ease-out; }
-  @keyframes pop { from { transform: scale(.2); opacity: 0; } to { transform: scale(1); opacity: 1; } }
-  #tbar { display: flex; align-items: center; justify-content: space-between; gap: var(--g); height: calc(var(--u) * .85); }
-  #tbar .grp { display: flex; gap: var(--g); }
-  .tb { width: calc(var(--u) * 1.1); height: calc(var(--u) * .85); flex-direction: column; gap: 2px; }
-  .tb.tab span { font-size: calc(var(--u) * .3); }
-</style>
+<link rel="stylesheet" href="./style.css" />
 </head>
 <body>
 <div id="app">
@@ -141,10 +57,10 @@
     <button class="btn tool sel" data-tool="pencil" aria-label="Pencil"><canvas class="pi" data-ico="pencil"></canvas><span>Pencil</span></button>
     <button class="btn tool" data-tool="marker" aria-label="Marker"><canvas class="pi" data-ico="marker"></canvas><span>Marker</span></button>
     <button class="btn tool" data-tool="sparkle" aria-label="Sparkle brush"><canvas class="pi" data-ico="sparkle"></canvas><span>Sparkle</span></button>
-    <div id="sizes" style="display:contents">
-      <button class="btn size" data-size="0" aria-label="Thin"><i style="width:12px;height:12px"></i></button>
-      <button class="btn size sel" data-size="1" aria-label="Medium"><i style="width:22px;height:22px"></i></button>
-      <button class="btn size" data-size="2" aria-label="Thick"><i style="width:34px;height:34px"></i></button>
+    <div id="sizes">
+      <button class="btn size" data-size="0" aria-label="Thin"><i></i></button>
+      <button class="btn size sel" data-size="1" aria-label="Medium"><i></i></button>
+      <button class="btn size" data-size="2" aria-label="Thick"><i></i></button>
     </div>
   </div>
 </div>
