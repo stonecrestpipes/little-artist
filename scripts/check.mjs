@@ -8,13 +8,17 @@ const errors = [];
 const fail = (m) => errors.push(m);
 const read = (f) => readFileSync(f, 'utf8');
 
-// 1. Every inline script in index.html parses.
+// 1. index.html has no inline scripts (CSP forbids them); every script file exists and parses.
 const html = read('index.html');
-const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
-if (!scripts.length) fail('index.html: no inline scripts found');
-scripts.forEach((m, i) => {
-  try { new vm.Script(m[1], { filename: `index.html script ${i}` }); } catch (e) { fail(`index.html script ${i}: ${e.message}`); }
-});
+if (/<script(?![^>]*\ssrc=)[^>]*>/.test(html)) fail('index.html: inline <script> found (CSP script-src has no unsafe-inline)');
+if (/\son[a-z]+\s*=/i.test(html)) fail('index.html: inline event handler attribute found');
+if (/script-src[^;]*unsafe-inline/.test(html)) fail('index.html: CSP allows unsafe-inline scripts');
+const srcs = [...html.matchAll(/<script[^>]*\ssrc="\.\/([^"]+)"/g)].map((m) => m[1]);
+if (!srcs.length) fail('index.html: no script files found');
+for (const f of srcs) {
+  if (!existsSync(f)) { fail(`index.html: missing script ${f}`); continue; }
+  try { new vm.Script(read(f), { filename: f }); } catch (e) { fail(`${f}: ${e.message}`); }
+}
 
 // 2. Service worker parses and only precaches files that exist.
 const sw = read('sw.js');
@@ -60,7 +64,7 @@ if (base && !/^0+$/.test(base)) {
   const git = (...a) => execFileSync('git', a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
   try {
     const changed = git('diff', '--name-only', base, 'HEAD').split('\n').filter(Boolean);
-    const appFiles = changed.filter((f) => /^(index\.html|manifest\.webmanifest|icon-.*\.png)$/.test(f));
+    const appFiles = changed.filter((f) => /^(index\.html|app\.js|pixel\.js|manifest\.webmanifest|icon-.*\.png)$/.test(f));
     const cacheOf = (t) => (t.match(/const CACHE = '([^']+)'/) || [])[1];
     if (appFiles.length && cacheOf(git('show', `${base}:sw.js`)) === cacheOf(sw)) {
       fail(`${appFiles.join(', ')} changed but CACHE in sw.js was not bumped`);
