@@ -26,9 +26,85 @@ const backingMatchesCss = (page) => page.$eval('#cv', (c) => {
   return c.width === Math.round(r.width * d) && c.height === Math.round(r.height * d);
 });
 
+/* draws over the lowercase shapes of `text` with synthetic pointer events; returns whether the app cheered */
+const trace = (page, text) => page.evaluate((text) => {
+  const D = LA.data, ti = document.querySelector('#ti'), r = ti.getBoundingClientRect();
+  const points = (stroke) => {
+    const out = []; let at;
+    for (const p of stroke) {
+      if (p[0] === 'M') out.push(at = [p[1], p[2]]);
+      else if (p[0] === 'L') { const a = at; at = [p[1], p[2]]; for (let i = 1; i <= 12; i++) out.push([a[0] + (at[0] - a[0]) * i / 12, a[1] + (at[1] - a[1]) * i / 12]); }
+      else {
+        const [, cx, cy, rx, ry, from, to, ccw] = p;
+        let turn = to - from;
+        if (Math.abs(turn) >= 360) turn = ccw ? -360 : 360; else if (ccw && turn > 0) turn -= 360; else if (!ccw && turn < 0) turn += 360;
+        for (let i = 0; i <= 24; i++) { const t = (from + turn * i / 24) * Math.PI / 180; out.push(at = [cx + rx * Math.cos(t), cy + ry * Math.sin(t)]); }
+      }
+    }
+    return out;
+  };
+  /* same placement as place() in trace.js */
+  let units = -22; for (const c of text) units += D.shapes[c][0] + 22;
+  const s = Math.min(0.94 * r.height / 142, 0.9 * r.width / (units + 11)), y = (r.height - 142 * s) / 2;
+  let x = (r.width - units * s) / 2, id = 1;
+  for (const c of text) {
+    for (const stroke of D.shapes[c].slice(1)) {
+      const pts = points(stroke).map((p) => [r.left + x + p[0] * s, r.top + y + p[1] * s]);
+      const send = (type, p) => ti.dispatchEvent(new PointerEvent(type, { pointerId: id, clientX: p[0], clientY: p[1], pointerType: 'pen' }));
+      send('pointerdown', pts[0]); pts.forEach((p) => send('pointermove', p)); send('pointerup', pts[pts.length - 1]); id++;
+    }
+    x += (D.shapes[c][0] + 22) * s;
+  }
+  return document.querySelector('#tcheer').classList.contains('show');
+}, text);
+
+const pickSet = async (page, set) => { await page.click('#tSet'); await page.click(`[data-set="${set}"]`); };
+const showLetter = async (page, c) => {
+  await pickSet(page, 'abc');
+  for (let i = 0; i < c.charCodeAt(0) - 97; i++) await page.click('#tNext');
+};
+
 const tests = {
+  async 'Every lowercase letter can be traced'(page) {
+    await page.click('[data-go=trace]'); await pickSet(page, 'abc');
+    const failed = [];
+    for (const c of 'abcdefghijklmnopqrstuvwxyz') { if (!(await trace(page, c))) failed.push(c); await page.click('#tNext'); }
+    assert.deepEqual(failed, []);
+  },
+  async 'Look-alike letters are not accepted for each other'(page) {
+    await page.click('[data-go=trace]');
+    const passed = [];
+    for (const [want, drew] of [['a', 'o'], ['d', 'c'], ['o', 'c'], ['b', 'o'], ['h', 'n'], ['q', 'a'], ['n', 'r'], ['m', 'n'], ['e', 'c'], ['e', 'o'], ['i', 'l']]) {
+      await showLetter(page, want);
+      if (await trace(page, drew)) passed.push(`${drew} as ${want}`);
+    }
+    assert.deepEqual(passed, []);
+  },
+  async 'Progress moves up at most once a day and down on a miss'(page) {
+    const boxes = await page.evaluate(() => {
+      const S = LA.store, out = [];
+      S.success('s'); out.push(S.get('s').box);
+      S.success('s'); out.push(S.get('s').box);
+      S.miss('s'); out.push(S.get('s').box);
+      return out;
+    });
+    assert.deepEqual(boxes, [2, 2, 1]);
+    await page.reload();
+    assert.equal(await page.evaluate(() => LA.store.get('s').seen), 3, 'progress was not saved');
+  },
+  async 'A lesson traces its letters then asks questions'(page) {
+    const plan = await page.evaluate(() => LA.store.session());
+    assert.equal(plan.length, 5);
+    await page.click('[data-go=learn]');
+    for (const c of plan) { assert.ok(await trace(page, c), `could not trace ${c}`); await page.waitForTimeout(3600); }
+    for (let i = 0; i < 3; i++) {
+      const answer = await page.$eval('#screen', (e) => e.dataset.answer);
+      await page.click(`.choice[data-letter="${answer}"]`); await page.waitForTimeout(2800);
+    }
+    assert.equal(await page.$eval('#screen', (e) => e.className), 'done');
+  },
   async 'Trace one-board layout keeps a usable board'(page) {
-    await page.click('#traceBtn');
+    await page.click('[data-go=trace]');
     const side = await box(page, '#trace');
     await page.click('#tLay');
     const one = await box(page, '#trace'), board = await box(page, '#twrap');
@@ -37,17 +113,21 @@ const tests = {
     await page.click('#tLay');
   },
   async 'Drawing canvas refits after resizing while tracing'(page) {
-    await page.click('#traceBtn');
+    await page.click('[data-go=trace]');
     await page.setViewportSize({ width: 1000, height: 650 });
-    await page.click('#traceBtn');
+    await page.click('#homeBtn'); await page.click('[data-go=draw]');
     assert.ok(await backingMatchesCss(page), 'canvas backing store is stale after leaving Trace');
   },
   async 'Trace toolbar labels fit their buttons'(page) {
-    await page.click('#traceBtn');
-    const bad = await page.$$eval('.tb.tab', (bs) => bs.filter((b) => b.querySelector('span').getBoundingClientRect().width > b.getBoundingClientRect().width).map((b) => b.dataset.set));
-    assert.deepEqual(bad, [], `labels wider than buttons: ${bad}`);
+    await page.click('[data-go=trace]');
+    for (const set of ['sounds', 'words', 'ABC', 'abc', '123']) {
+      await pickSet(page, set);
+      const fits = await page.$eval('#tSet', (b) => b.querySelector('span').getBoundingClientRect().width <= b.getBoundingClientRect().width);
+      assert.ok(fits, `label wider than its button: ${set}`);
+    }
   },
   async 'Undo removes the last stroke and Clear can be undone'(page) {
+    await page.click('[data-go=draw]');
     const r = await page.$eval('#cv', (c) => { const b = c.getBoundingClientRect(); return { x: b.left, y: b.top }; });
     await page.mouse.move(r.x + 100, r.y + 100); await page.mouse.down();
     await page.mouse.move(r.x + 300, r.y + 300, { steps: 5 }); await page.mouse.up();

@@ -18,7 +18,13 @@
     prev: ['...##', '..##.', '.##..', '##...', '.##..', '..##.', '...##'],
     x: ['##...##', '.##.##.', '..###..', '...#...', '..###..', '.##.##.', '##...##'],
     check: ['........#', '.......##', '#.....##.', '##...##..', '.##.##...', '..###....', '...#.....'],
-    A: FONT.A
+    A: FONT.A,
+    home: ['.....#.....', '....###....', '...#####...', '..#######..', '.#########.', '###########', '.#########.', '.###...###.', '.###...###.', '.###...###.'],
+    star: ['....g....', '....g....', '...ggg...', 'ggggggggg', '.ggggggg.', '..ggggg..', '..ggggg..', '.ggg.ggg.', '.g.....g.'],
+    dice: ['#########', '#.......#', '#.##....#', '#.##....#', '#...##..#', '#...##..#', '#....##.#', '#....##.#', '#########'],
+    gift: ['..g...g..', '...g.g...', '####g####', '####g####', 'ggggggggg', '####g####', '####g####', '####g####'],
+    blend: ['###.###.###', '#.#.#.#.#.#', '###.###.###', '...........', '.g.......g.', '..ggggggg..'],
+    ear: ['..####..', '.#....#.', '#..##..#', '#.#....#', '#..#...#', '.#.#..#.', '....#.#.', '.....#..']
   };
   IC.redo = flip(IC.undo); IC.next = flip(IC.prev);
 
@@ -45,7 +51,7 @@
       for (var j = 0; j < kids.length; j++) if (kids[j] !== el) bw -= kids[j].offsetWidth + gap;
       bw -= 4;
     }
-    if (bw > 0 && !el.matches('#parentCard button')) while (s > 1 && t.length * 6 * s - s > bw * 0.9) s--;
+    if (bw > 0) while (s > 1 && t.length * 6 * s - s > bw * 0.9) s--;
     var key = t + '|' + s; if (el._k === key) return; el._k = key;
     var w = Math.max(1, t.length * 6 - 1);
     tc.width = w; tc.height = 7; tg.clearRect(0, 0, w, 7); tg.fillStyle = COL.white;
@@ -63,9 +69,9 @@
     document.querySelectorAll(LABELS).forEach(function (e) { e._k = null; label(e); });
   }
   all();
+  window.LA.pixels = all;
+  window.LA.setLabel = function (el, text) { el.textContent = text; label(el); };
   window.addEventListener('resize', all);
-  /* Trace toolbar labels are measured while hidden; re-measure when the mode changes */
-  new MutationObserver(all).observe(document.getElementById('app'), { attributes: true, attributeFilter: ['class'] });
   new MutationObserver(function (ms) {
     ms.forEach(function (m) { var e = m.target.nodeType === 3 ? m.target.parentElement : m.target; if (e && e.matches && e.matches(LABELS)) label(e); });
   }).observe(document.body, { childList: true, characterData: true, subtree: true });

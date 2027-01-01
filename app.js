@@ -1,4 +1,5 @@
 (function () {
+  var LA = window.LA;
   var $ = function (s) { return document.querySelector(s); };
   var BG = '#fff';
   var COLORS = ['#E8312F', '#FF922B', '#FFD43B', '#2F9E44', '#1C7ED6', '#7048E8', '#000000'];
@@ -154,12 +155,12 @@
   });
   $('#eraser').addEventListener('click', function () { erasing = !erasing; syncUI(); buzz(); tone(300, 0.12, 'square', 0.06, 0.7); });
   $('#undo').addEventListener('click', function () {
-    if (tOn) { if (tdone) return; tstrokes.pop(); redrawInk(); buzz(); tone(400, 0.14, 'triangle', 0.15, 0.6); return; }
+    if (mode !== 'draw') { if (LA.trace.undo()) { buzz(); tone(400, 0.14, 'triangle', 0.15, 0.6); } return; }
     if (!strokes.length) { tone(150, 0.1, 'sine', 0.1); return; }
     strokes.pop(); render(); buzz(); tone(400, 0.14, 'triangle', 0.15, 0.6);
   });
   var confirmEl = $('#confirm');
-  $('#clear').addEventListener('click', function () { if (tOn) { tReset(); whoosh(); return; } confirmEl.classList.add('show'); });
+  $('#clear').addEventListener('click', function () { if (mode !== 'draw') { LA.trace.clear(); whoosh(); return; } confirmEl.classList.add('show'); });
   $('#no').addEventListener('click', function () { confirmEl.classList.remove('show'); });
   $('#yes').addEventListener('click', function () {
     strokes.push({ tool: 'clear', pts: [] }); render(); bake(); confirmEl.classList.remove('show'); whoosh();
@@ -167,7 +168,7 @@
 
   /* ---------- grown-ups corner (hold ~1.2s) ---------- */
   var pbtn = $('#parent'), ptimer = null, pov = $('#parentOverlay'), deferredInstall = null;
-  function pdown(e) { e.preventDefault(); pbtn.classList.add('hold'); clearTimeout(ptimer); ptimer = setTimeout(function () { pbtn.classList.remove('hold'); pov.classList.add('show'); }, 1200); }
+  function pdown(e) { e.preventDefault(); pbtn.classList.add('hold'); clearTimeout(ptimer); ptimer = setTimeout(function () { pbtn.classList.remove('hold'); pov.classList.add('show'); refresh(); }, 1200); }
   function pup() { clearTimeout(ptimer); pbtn.classList.remove('hold'); }
   pbtn.addEventListener('pointerdown', pdown);
   pbtn.addEventListener('pointerup', pup); pbtn.addEventListener('pointerleave', pup); pbtn.addEventListener('pointercancel', pup);
@@ -206,151 +207,52 @@
     b.addEventListener('pointercancel', function () { armed = null; });
   });
 
-  /* ---------- trace mode ---------- */
-  var SETS = { ABC: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', '123': '0123456789', abc: 'abcdefghijklmnopqrstuvwxyz' };
-  var SAY = { a: 'ay', b: 'bee', c: 'see', d: 'dee', e: 'ee', f: 'eff', g: 'jee', h: 'aitch', i: 'eye', j: 'jay', k: 'kay', l: 'ell', m: 'em', n: 'en', o: 'oh', p: 'pee', q: 'cue', r: 'are', s: 'ess', t: 'tee', u: 'you', v: 'vee', w: 'double you', x: 'ex', y: 'why', z: 'zee',
-    0: 'zero', 1: 'one', 2: 'two', 3: 'three', 4: 'four', 5: 'five', 6: 'six', 7: 'seven', 8: 'eight', 9: 'nine' };
-  var FAMILY = '"Arial Rounded MT Bold", "Nunito", system-ui, sans-serif', FONT = '800 100px ' + FAMILY;
-  var tapp = $('#app'), trace = $('#trace'), tmodel = $('#tmodel'), twrap = $('#twrap'), tmc = $('#tmc'), tg = $('#tg'), ti = $('#ti'), tcheer = $('#tcheer');
-  var tgx = tg.getContext('2d'), tix = ti.getContext('2d'), tmx = tmc.getContext('2d');
-  var scratch = document.createElement('canvas'), sx = scratch.getContext('2d', { willReadFrequently: true });
-  var tOn = false, tset = 'ABC', tidx = 0, tlayout = 'side', tdone = false, tstrokes = [], tact = {}, tw = 0, th = 0, tadv = null, tsnd = [];
-  try { if (localStorage.getItem('la.tlayout') === 'big') tlayout = 'big'; } catch (e) {}
+  /* ---------- modes ---------- */
+  var tapp = $('#app'), mode = 'home', timers = [];
+  function later(fn, ms) { timers.push(setTimeout(fn, ms)); }
+  function stop() {
+    timers.forEach(clearTimeout); timers = [];
+    LA.trace.close();
+    try { speechSynthesis.cancel(); } catch (e) {}
+  }
+  /* switch what is on screen without starting anything */
+  function show(m) {
+    mode = m;
+    tapp.className = 'mode-' + m + (m === 'trace' || m === 'learn' ? ' tracing' : '');
+    refresh();
+  }
+  function go(m) {
+    stop(); show(m);
+    if (m === 'draw') fit(); /* the canvas was hidden, so it missed any resize */
+    else if (m === 'trace') { erasing = false; syncUI(); LA.trace.open(); }
+    else LA.screens[m]();
+    refresh();
+  }
+  function refresh() { if (LA.pixels) LA.pixels(); }
+  $('#homeBtn').addEventListener('click', function () { buzz(); go('home'); });
 
-  function tch() { return SETS[tset].charAt(tidx); }
-  function nameOf(c) { return SAY[c.toLowerCase()] || c; }
   function speak(t) {
     if (muted || !window.speechSynthesis) return;
-    try { speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(t); u.rate = 0.8; u.pitch = 1.15; speechSynthesis.speak(u); } catch (e) {}
+    try {
+      speechSynthesis.cancel();
+      [].concat(t).forEach(function (part) { var u = new SpeechSynthesisUtterance(part); u.rate = 0.8; u.pitch = 1.15; speechSynthesis.speak(u); });
+    } catch (e) {}
   }
-  /* one fixed size and baseline per canvas so a, g and A all sit where a child expects */
-  function metrics(w, h, c) {
-    sx.font = FONT;
-    var a = sx.measureText('H').actualBoundingBoxAscent, d = sx.measureText('g').actualBoundingBoxDescent;
-    var s = 0.82 * h / (a + d), size = 100 * s;
-    sx.font = '800 ' + size + 'px ' + FAMILY;
-    var wd = sx.measureText(c).width;
-    if (wd > 0.9 * w) { size *= 0.9 * w / wd; s = size / 100; }
-    return { size: size, cap: a * s, base: (h + a * s - d * s) / 2 };
-  }
-  function setGlyph(c, m) {
-    c.font = '800 ' + m.size + 'px ' + FAMILY;
-    c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.lineJoin = 'round'; c.lineCap = 'round';
-  }
-  function drawGlyph(c, w, h, ch, mode) {
-    var m = metrics(w, h, ch); setGlyph(c, m);
-    if (mode === 'model') { c.fillStyle = '#DFE8FF'; c.fillText(ch, w / 2, m.base); }
-    else if (mode === 'outline') {
-      c.fillStyle = '#E6EBFA'; c.fillText(ch, w / 2, m.base);
-      c.strokeStyle = '#8FA6CC'; c.lineWidth = 4; c.setLineDash([1, 12]); c.strokeText(ch, w / 2, m.base); c.setLineDash([]);
-    } else if (mode === 'solid') { c.fillStyle = '#000'; c.fillText(ch, w / 2, m.base); }
-    return m;
-  }
-  function inkSeg(c, s, i, k) {
-    var p = s.pts[i], q = s.pts[Math.max(0, i - 1)], wpx = Math.max(s.w * th, k || 0);
-    c.strokeStyle = s.color; c.lineWidth = wpx; c.lineCap = 'round'; c.lineJoin = 'round';
-    c.beginPath(); c.moveTo(q[0] * tw, q[1] * th); c.lineTo(p[0] * tw, p[1] * th); c.stroke();
-  }
-  function redrawInk() {
-    tix.setTransform(1, 0, 0, 1, 0, 0); tix.clearRect(0, 0, ti.width, ti.height);
-    tix.setTransform(ti.width / tw, 0, 0, ti.height / th, 0, 0);
-    for (var i = 0; i < tstrokes.length; i++) for (var j = 0; j < tstrokes[i].pts.length; j++) inkSeg(tix, tstrokes[i], j);
-  }
-  function sizeTo(cv, el) {
-    var r = el.getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, 2);
-    cv.width = Math.max(1, Math.round(r.width * d)); cv.height = Math.max(1, Math.round(r.height * d));
-    return [r.width, r.height, d];
-  }
-  function tlay() {
-    if (!tOn) return;
-    trace.classList.toggle('one', tlayout === 'big');
-    var ch = tch(), a = sizeTo(tg, twrap); tw = a[0]; th = a[1];
-    sizeTo(ti, twrap);
-    if (!tw || !th) return;
-    tgx.setTransform(a[2], 0, 0, a[2], 0, 0); drawGlyph(tgx, tw, th, ch, 'outline');
-    if (tlayout === 'side') {
-      var b = sizeTo(tmc, tmodel);
-      if (b[0]) { tmx.setTransform(b[2], 0, 0, b[2], 0, 0); drawGlyph(tmx, b[0], b[1], ch, 'model'); }
-    }
-    redrawInk();
-    document.querySelectorAll('[data-set]').forEach(function (t) { t.classList.toggle('sel', t.dataset.set === tset); });
-  }
-  function tClear() { clearTimeout(tadv); tsnd.forEach(clearTimeout); tsnd = []; }
-  function tReset() {
-    tClear(); tstrokes = []; tact = {}; tdone = false; tcheer.classList.remove('show'); redrawInk();
-  }
-  function tgo(delta) {
-    var n = SETS[tset].length; tidx = (tidx + delta + n) % n;
-    tReset(); tlay(); speak(nameOf(tch()));
-  }
-  function tmask(draw, k) {
-    var w = Math.max(1, Math.ceil(tw * k)), h = Math.max(1, Math.ceil(th * k));
-    scratch.width = w; scratch.height = h; sx.setTransform(k, 0, 0, k, 0, 0); sx.clearRect(0, 0, tw, th);
-    draw(); return sx.getImageData(0, 0, w, h).data;
-  }
-  function traced() {
-    var k = 0.2, ch = tch(), m, glyph = tmask(function () { m = drawGlyph(sx, tw, th, ch, 'solid'); }, k);
-    var dil = tmask(function () { var q = drawGlyph(sx, tw, th, ch, 'solid'); sx.lineWidth = q.cap * 0.3; sx.strokeStyle = '#000'; sx.strokeText(ch, tw / 2, q.base); }, k);
-    var cov = tmask(function () { for (var i = 0; i < tstrokes.length; i++) for (var j = 0; j < tstrokes[i].pts.length; j++) inkSeg(sx, tstrokes[i], j, m.cap * 0.3); }, k);
-    var ink = tmask(function () { for (var i = 0; i < tstrokes.length; i++) for (var j = 0; j < tstrokes[i].pts.length; j++) inkSeg(sx, tstrokes[i], j); }, k);
-    var gN = 0, gHit = 0, iN = 0, iOut = 0;
-    for (var p = 3; p < glyph.length; p += 4) {
-      if (glyph[p] > 128) { gN++; if (cov[p] > 128) gHit++; }
-      if (ink[p] > 128) { iN++; if (dil[p] <= 128) iOut++; }
-    }
-    return gN > 0 && gHit / gN >= 0.7 && iOut / Math.max(iN, 1) <= 0.45;
-  }
-  function cheer() {
-    tdone = true; tcheer.classList.remove('show'); void tcheer.offsetWidth; tcheer.classList.add('show');
-    buzz(); [523, 659, 784, 1047].forEach(function (f, i) { tsnd.push(setTimeout(function () { tone(f, 0.25, 'triangle', 0.2); }, i * 120)); });
-    tsnd.push(setTimeout(function () { speak(nameOf(tch())); }, 500));
-    tadv = setTimeout(function () { tgo(1); }, 3200);
-  }
-  function tpt(e) { var r = ti.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; }
-  ti.addEventListener('pointerdown', function (e) {
-    if (tdone || isPalm(e) || tact[e.pointerId]) return;
-    wake();
-    var m = metrics(tw, th, tch()), s = { color: color, w: m.cap * 0.1 * SIZE_MULT[sizeIdx] / th, pts: [tpt(e)] };
-    tact[e.pointerId] = s; tstrokes.push(s);
-    try { ti.setPointerCapture(e.pointerId); } catch (x) {}
-    tix.setTransform(ti.width / tw, 0, 0, ti.height / th, 0, 0); inkSeg(tix, s, 0);
-    e.preventDefault();
+  var parentCheck = false;
+  try { parentCheck = localStorage.getItem('la.pcheck') === '1'; } catch (e) {}
+  function checkLabel() { $('#checkBtn').textContent = 'Parent check: ' + (parentCheck ? 'on' : 'off'); }
+  checkLabel();
+  $('#checkBtn').addEventListener('click', function () {
+    parentCheck = !parentCheck; try { localStorage.setItem('la.pcheck', parentCheck ? '1' : '0'); } catch (e) {} checkLabel();
+    $('#tOk').style.display = parentCheck ? 'flex' : 'none';
   });
-  ti.addEventListener('pointermove', function (e) {
-    var s = tact[e.pointerId]; if (!s) return;
-    var evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
-    if (!evs.length) evs = [e];
-    tix.setTransform(ti.width / tw, 0, 0, ti.height / th, 0, 0);
-    for (var i = 0; i < evs.length; i++) { s.pts.push(tpt(evs[i])); inkSeg(tix, s, s.pts.length - 1); }
-    e.preventDefault();
-  });
-  function tend(e) {
-    if (!tact[e.pointerId]) return;
-    delete tact[e.pointerId];
-    for (var id in tact) return;
-    if (traced()) cheer();
-  }
-  ti.addEventListener('pointerup', tend); ti.addEventListener('pointercancel', tend);
 
-  function traceMode(on) {
-    tOn = on; tapp.classList.toggle('tracing', on); $('#traceBtn span').textContent = on ? 'Draw' : 'Trace';
-    $('#traceBtn').classList.toggle('sel', on);
-    if (on) { erasing = false; syncUI(); tReset(); tlay(); speak(nameOf(tch())); }
-    else { tClear(); try { speechSynthesis.cancel(); } catch (e) {} fit(); /* the canvas was hidden, so it missed any resize */ }
-  }
-  $('#traceBtn').addEventListener('click', function () { buzz(); traceMode(!tOn); });
-  $('#tPrev').addEventListener('click', function () { buzz(); tgo(-1); });
-  $('#tNext').addEventListener('click', function () { buzz(); tgo(1); });
-  $('#tRedo').addEventListener('click', function () { buzz(); tReset(); });
-  $('#tSay').addEventListener('click', function () { speak(nameOf(tch())); });
-  $('#tLay').addEventListener('click', function () {
-    tlayout = tlayout === 'side' ? 'big' : 'side'; try { localStorage.setItem('la.tlayout', tlayout); } catch (e) {}
-    buzz(); tlay();
-  });
-  document.querySelectorAll('[data-set]').forEach(function (b) {
-    b.addEventListener('click', function () { tset = b.dataset.set; tidx = 0; buzz(); tReset(); tlay(); speak(nameOf(tch())); });
-  });
-  window.addEventListener('resize', tlay);
+  LA.$ = $; LA.tone = tone; LA.buzz = buzz; LA.speak = speak; LA.wake = wake; LA.isPalm = isPalm;
+  /* the one place letter sounds are played, so recorded clips can replace speech here later */
+  LA.playSound = function (c) { speak([LA.data.letters[c].sound, LA.data.letters[c].word]); };
+  LA.pen = function () { return { color: color, size: SIZE_MULT[sizeIdx] }; };
+  LA.parentCheck = function () { return parentCheck; };
+  LA.go = go; LA.show = show; LA.stop = stop; LA.later = later; LA.refresh = refresh;
 
   /* ---------- keep a toddler inside the app ---------- */
   document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
@@ -368,6 +270,6 @@
   window.addEventListener('resize', fit);
   window.addEventListener('orientationchange', function () { setTimeout(fit, 200); });
 
-  fit(); syncUI();
+  syncUI();
   if ('serviceWorker' in navigator) window.addEventListener('load', function () { navigator.serviceWorker.register('./sw.js').catch(function () {}); });
 })();

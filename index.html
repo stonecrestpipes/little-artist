@@ -9,19 +9,19 @@
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-<meta name="apple-mobile-web-app-title" content="Little Artist" />
+<meta name="apple-mobile-web-app-title" content="Little Learner" />
 <link rel="manifest" href="./manifest.webmanifest" />
 <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
 <link rel="apple-touch-icon" href="./icon-192.png" />
-<title>Little Artist</title>
+<title>Little Learner</title>
 <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
-<div id="app">
+<div id="app" class="mode-home">
   <div id="top">
     <button class="btn big" id="eraser" aria-label="Eraser"><canvas class="pi" data-ico="eraser" data-k=".4"></canvas><span>Eraser</span></button>
     <button class="btn big" id="undo" aria-label="Undo"><canvas class="pi" data-ico="undo" data-k=".4"></canvas><span>Undo</span></button>
-    <button class="btn big" id="traceBtn" aria-label="Trace letters and numbers"><canvas class="pi" data-ico="A" data-k=".35"></canvas><span>Trace</span></button>
+    <button class="btn big" id="homeBtn" aria-label="Home"><canvas class="pi" data-ico="home" data-k=".4"></canvas><span>Home</span></button>
     <div class="sp"></div>
     <button class="btn big" id="installTop" aria-label="Install app"><span>Install app</span></button>
     <button id="parent" aria-label="Grown-ups: hold to open"><canvas class="pi" data-ico="lock" data-k=".36" data-col="dim"></canvas></button>
@@ -31,22 +31,23 @@
 
   <div class="panel" id="colors"></div>
   <canvas id="cv"></canvas>
+  <div id="screen"></div>
   <div id="trace">
     <div id="tmain">
-      <div id="tmodel"><canvas id="tmc"></canvas></div>
-      <div id="twrap"><canvas id="tg"></canvas><canvas id="ti"></canvas><div id="tcheer">&#9733;&#9733;&#9733;</div></div>
+      <div id="tmodel"><canvas id="tmc"></canvas><canvas id="tkey" class="card-pic"></canvas></div>
+      <div id="twrap"><canvas id="tg"></canvas><canvas id="ti"></canvas><div id="tcheer"><div>&#9733;&#9733;&#9733;</div><canvas id="tpic" class="card-pic"></canvas></div></div>
     </div>
     <div id="tbar">
       <div class="grp">
         <button class="btn tb" id="tPrev" aria-label="Previous"><canvas class="pi" data-ico="prev" data-k=".3"></canvas></button>
-        <button class="btn tb tab" data-set="ABC" aria-label="Capital letters"><span>ABC</span></button>
-        <button class="btn tb tab" data-set="123" aria-label="Numbers"><span>123</span></button>
-        <button class="btn tb tab" data-set="abc" aria-label="Small letters"><span>Small</span></button>
+        <button class="btn tb tab" id="tSet" aria-label="Choose what to trace"><span>ABC</span></button>
       </div>
       <div class="grp">
+        <button class="btn tb" id="tSound" aria-label="Hear the sound"><canvas class="pi" data-ico="ear"></canvas></button>
         <button class="btn tb" id="tSay" aria-label="Say it again"><canvas class="pi" data-ico="say"></canvas></button>
         <button class="btn tb" id="tRedo" aria-label="Try again"><canvas class="pi" data-ico="redo"></canvas></button>
         <button class="btn tb" id="tLay" aria-label="Switch layout"><canvas class="pi" data-ico="layout"></canvas></button>
+        <button class="btn tb" id="tOk" aria-label="Grown-up: that was right"><canvas class="pi" data-ico="check" data-col="ok"></canvas></button>
       </div>
       <div class="grp">
         <button class="btn tb" id="tNext" aria-label="Next"><canvas class="pi" data-ico="next" data-k=".3"></canvas></button>
@@ -80,12 +81,42 @@
     <button id="sndBtn">Sound: on</button>
     <button id="fsBtn">Go full screen</button>
     <button id="install">Install app</button>
+    <button id="checkBtn">Parent check: off</button>
+    <button id="progressBtn">Progress and tips</button>
     <div class="hint">Tip: for a fully locked screen, turn on Android's Screen pinning, then pin this app.</div>
-    <button id="closeParent">Back to drawing</button>
+    <button id="closeParent">Close</button>
   </div>
 </div>
 
+<div class="overlay" id="setPicker">
+  <div class="card">
+    <div class="row">
+      <button class="btn pick" data-set="sounds" aria-label="Letter sounds"><span>Sounds</span></button>
+      <button class="btn pick" data-set="words" aria-label="Short words"><span>Words</span></button>
+    </div>
+    <div class="row">
+      <button class="btn pick" data-set="ABC" aria-label="Capital letters"><span>ABC</span></button>
+      <button class="btn pick" data-set="abc" aria-label="Small letters"><span>Small</span></button>
+      <button class="btn pick" data-set="123" aria-label="Numbers"><span>123</span></button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="progressOverlay">
+  <div class="card" id="progressCard">
+    <div id="pgrid"></div>
+    <div id="pinfo"></div>
+    <div class="hint">Grey: not seen. Red: learning. Yellow: knows it. Green: still knew it on a later day.</div>
+    <div class="row"><button class="plain" id="preset">Reset progress</button><button class="plain" id="pclose">Close</button></div>
+  </div>
+</div>
+
+<script src="./data.js"></script>
+<script src="./store.js"></script>
+<script src="./pics.js"></script>
 <script src="./app.js"></script>
 <script src="./pixel.js"></script>
+<script src="./trace.js"></script>
+<script src="./learn.js"></script>
 </body>
 </html>

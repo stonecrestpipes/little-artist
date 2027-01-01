@@ -55,7 +55,8 @@
   #yes { background: rgba(92,255,157,.12); border-color: rgba(92,255,157,.55); }
   #no:active { background: rgba(255,77,106,.28); }
   #yes:active { background: rgba(92,255,157,.28); }
-  #parentCard { align-items: stretch; min-width: 380px; }
+  #parentCard { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 20px; width: min(660px, 94vw); }
+  #parentCard .hint, #closeParent { grid-column: 1 / 3; }
   #parentCard button { font-size: 21px; height: max(46px, calc(var(--u) * .5)); background-color: var(--fill); border: 2px solid var(--stroke); }
   #parentCard button:active { background-color: var(--fill-on); }
   #parentCard .hint { font: 14px/1.4 system-ui, sans-serif; color: var(--tag); }
@@ -67,14 +68,50 @@
   .tracing #cv { display: none; }
   .tracing #trace { display: flex; }
   .tracing #eraser { visibility: hidden; }
+  /* which parts show in which mode */
+  .mode-home #cv, .mode-games #cv, .mode-home .panel, .mode-games .panel { display: none; }
+  .mode-home #eraser, .mode-home #undo, .mode-home #clear, .mode-games #eraser, .mode-games #undo, .mode-games #clear, .mode-home #homeBtn { visibility: hidden; }
+  #screen { display: none; grid-column: 1 / 4; grid-row: 2; min-height: 0; min-width: 0; align-items: center; justify-content: center; gap: calc(var(--u) * .35); }
+  .mode-home #screen, .mode-games #screen { display: flex; }
+  #screen.home { flex-direction: row; flex-wrap: wrap; align-content: center; }
+  #screen.game, #screen.done { flex-direction: column; }
+  #screen .row { display: flex; gap: calc(var(--u) * .35); }
+  .tile { flex-direction: column; gap: calc(var(--u) * .25); width: calc(var(--u) * 2.1); height: calc(var(--u) * 2.3); }
+  .tile span { font-size: calc(var(--u) * .3); }
+  .prompt { min-width: calc(var(--u) * 2.8); min-height: calc(var(--u) * 2); padding: calc(var(--u) * .15); }
+  .choice { width: calc(var(--u) * 2.1); height: calc(var(--u) * 2.4); }
+  .choice.right { border-color: var(--ok); background: rgba(92,255,157,.22); box-shadow: inset 0 0 0 3px var(--ok); }
+  .choice.next { border-color: var(--gold); box-shadow: inset 0 0 0 3px var(--gold); }
+  .choice.shake { animation: shake .35s; }
+  @keyframes shake { 25% { transform: translateX(-9px); } 75% { transform: translateX(9px); } }
+  .card-pic { background: #fff; padding: min(10px, 1.2vh); box-shadow: 0 0 0 2px var(--void); image-rendering: pixelated; box-sizing: content-box; }
+  .stars { font-size: calc(var(--u) * 1.4); color: var(--gold); line-height: 1; animation: pop .5s ease-out; }
+  .stars.hidden { visibility: hidden; }
+  .stars.hidden.show { visibility: visible; }
+  /* lesson mode: only sound, say, try again and skip */
+  .mode-learn #tPrev, .mode-learn #tSet, .mode-learn #tLay { visibility: hidden; }
+  .mode-learn .panel#tools { visibility: hidden; }
+  #tkey { position: absolute; display: none; left: 50%; bottom: 4%; transform: translateX(-50%); }
+  #tmodel.keyed #tkey { display: block; }
+  .pick { width: calc(var(--u) * 2); height: calc(var(--u) * 1.2); }
+  .pick span { font-size: calc(var(--u) * .3); }
+  #progressCard { width: min(720px, 94vw); max-height: 96vh; gap: 14px; padding: 18px; }
+  #pgrid { display: grid; grid-template-columns: repeat(13, 1fr); gap: 6px; width: 100%; }
+  .pl { height: max(40px, calc(var(--u) * .55)); font: bold 24px system-ui, sans-serif; background: var(--fill); color: var(--white); border: 3px solid var(--dim); }
+  .pl.box1 { border-color: var(--warn); }
+  .pl.box2 { border-color: var(--gold); }
+  .pl.box3 { border-color: var(--ok); }
+  #pinfo { font: 17px/1.4 system-ui, sans-serif; color: var(--white); min-height: 2.8em; text-align: center; }
+  #progressCard .hint { font: 13px/1.4 system-ui, sans-serif; color: var(--tag); text-align: center; }
+  .plain { font: 16px system-ui, sans-serif; color: var(--white); background: var(--fill); border: 2px solid var(--stroke); padding: 10px 18px; }
   #tmain { flex: 1; display: flex; gap: var(--g); min-height: 0; }
   #tmodel, #twrap { position: relative; flex: 1; min-width: 0; min-height: 0; overflow: hidden; box-shadow: 0 0 0 2px var(--void); }
   #tmodel { background: var(--band); }
   #twrap { background: #fff; }
   #trace.one #tmodel { display: none; }
-  #tmodel canvas, #twrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #tmc, #twrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
   #ti { touch-action: none; }
-  #tcheer { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; font-size: calc(var(--u) * 1.3); color: var(--gold); pointer-events: none; }
+  #tcheer { position: absolute; inset: 0; display: none; flex-direction: column; gap: 10px; align-items: center; justify-content: center; font-size: calc(var(--u) * 1.3); color: var(--gold); pointer-events: none; }
   #tcheer.show { display: flex; animation: pop .5s ease-out; }
   @keyframes pop { from { transform: scale(.2); opacity: 0; } to { transform: scale(1); opacity: 1; } }
   #tbar { display: flex; align-items: center; justify-content: space-between; gap: var(--g); height: calc(var(--u) * .85); }

@@ -1,5 +1,5 @@
 /* Bump CACHE on every release so installed copies pick up the new files. */
-const CACHE = 'little-artist-v16';
+const CACHE = 'little-artist-v17';
 /* Sibling apps share this origin and so this cache list: only ever delete our own. */
 const PREFIX = 'little-artist-';
 const PRECACHE = [
@@ -7,6 +7,11 @@ const PRECACHE = [
   './index.html',
   './style.css',
   './app.js',
+  './data.js',
+  './store.js',
+  './pics.js',
+  './trace.js',
+  './learn.js',
   './pixel.js',
   './manifest.webmanifest',
   './icon-192.png',

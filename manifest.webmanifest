@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "Little Artist",
-  "short_name": "Little Artist",
-  "description": "A simple drawing app for toddlers.",
+  "name": "Little Learner",
+  "short_name": "Little Learner",
+  "description": "Drawing, tracing and letter sounds for young learners.",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",
